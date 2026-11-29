@@ -1,25 +1,11 @@
 package app;
 
-import com.sun.net.httpserver.HttpServer;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-import java.io.IOException;
-import java.net.InetSocketAddress;
-
+@SpringBootApplication
 public class Main {
-
-    private static final int PORT = 8080;
-
-    public static void main(String[] args) throws IOException {
-        SurvivalService service = new SurvivalService();
-
-        HttpServer server = HttpServer.create(new InetSocketAddress(PORT), 0);
-
-        server.createContext("/ping", new PingHandler());
-        server.createContext("/survivors", new SurvivorHandler(service));
-        server.createContext("/items", new ItemHandler(service));
-
-        server.start();
-
-        System.out.println("Сервер запущен: http://localhost:" + PORT + "/ping");
+    public static void main(String[] args) {
+        SpringApplication.run(Main.class, args);
     }
 }
