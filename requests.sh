@@ -1,176 +1,120 @@
-
 #!/usr/bin/env bash
+set -euo pipefail
 
-curl -i http://localhost:8080/items/1/something
-curl -i -X POST http://localhost:8080/survivors/1/unknown
+base_url="${BASE_URL:-http://localhost:8080}"
+response_file=$(mktemp)
+trap 'rm -f -- "$response_file"' EXIT
+checks=0
+response=''
 
-curl -i -X PUT http://localhost:8080/items
-curl -i -X POST http://localhost:8080/items/1
-curl -i http://localhost:8080/survivors/1/damage
+check() {
+    local expected=$1 method=$2 path=$3 status
+    shift 3
+    status=$(curl --silent --show-error --max-time 10 \
+        --output "$response_file" --write-out '%{http_code}' \
+        --request "$method" "$base_url$path" "$@")
+    response=$(<"$response_file")
+    if [[ "$status" != "$expected" ]]; then
+        printf 'FAIL %s %s: expected %s, got %s\n%s\n' \
+            "$method" "$path" "$expected" "$status" "$response" >&2
+        exit 1
+    fi
+    printf '%s %s -> %s\n' "$method" "$path" "$status"
+    if [[ -n "$response" ]]; then
+        printf '%s\n' "$response"
+    fi
+    checks=$((checks + 1))
+}
 
-curl -i http://localhost:8080/items/abc
-curl -i -X POST http://localhost:8080/survivors/1/damage \
-  -H "Content-Type: application/json" \
-  -d '{"amount":0}'
+json() {
+    local expected=$1 method=$2 path=$3 body=$4
+    check "$expected" "$method" "$path" \
+        --header 'Content-Type: application/json' --data-binary "$body"
+}
 
-printf '{"type":"medkit"}%*s' 16368 '' | curl -i -X POST http://localhost:8080/items \
-  -H "Content-Type: application/json" \
-  --data-binary @-
+create() {
+    json 201 POST "$1" "$2"
+    local id_pattern='"id"[[:space:]]*:[[:space:]]*([0-9]+)'
+    if [[ ! "$response" =~ $id_pattern ]]; then
+        printf 'Missing ID in response: %s\n' "$response" >&2
+        exit 1
+    fi
+    created_id="${BASH_REMATCH[1]}"
+}
 
-curl -i -X POST http://localhost:8080/items \
-  -H "Content-Type: application/json" \
-  -d '{"type":'
+check 200 GET /ping
 
-curl -i -X POST http://localhost:8080/survivors \
-  -H "Content-Type: application/json" \
-  -d '{"name":'
+create /survivors '{"name":"James"}'
+james=$created_id
+create /survivors '{"name":"Heather"}'
+heather=$created_id
+check 200 GET /survivors
+check 200 GET "/survivors/$james"
+json 204 PUT "/survivors/$james" '{"name":"James Mason"}'
+check 200 GET '/survivors?name=Mason&alive=true'
 
-curl -i http://localhost:8080/ping
+create /items '{"type":"medkit"}'
+medkit=$created_id
+create /items '{"type":"energyDrink"}'
+drink=$created_id
+create /items '{"type":"medkit"}'
+spare=$created_id
+check 200 GET /items
+check 200 GET "/items/$drink"
+check 200 GET '/items?type=medkit&source=test'
+check 200 GET '/items?type=energy%44rink'
+check 200 GET '/items?type=unknown'
+json 204 PUT "/items/$spare" '{"type":"energyDrink"}'
+check 200 GET "/items/$spare"
+check 204 DELETE "/items/$spare"
+check 404 GET "/items/$spare"
 
-curl -i -X POST http://localhost:8080/survivors \
-  -H "Content-Type: application/json" \
-  -d '{"name":"James"}'
+json 204 POST "/survivors/$james/damage" '{"amount":50}'
+json 204 POST "/survivors/$james/inventory" "{\"itemId\":$medkit}"
+json 409 POST "/survivors/$heather/inventory" "{\"itemId\":$medkit}"
+check 204 POST "/survivors/$james/inventory/$medkit/use"
+check 409 POST "/survivors/$james/inventory/$medkit/use"
+check 404 GET "/items/$medkit"
+check 200 GET "/survivors/$james"
 
-curl -i http://localhost:8080/survivors
-curl -i http://localhost:8080/survivors/1
-curl -i "http://localhost:8080/survivors?name=James"
-curl -i "http://localhost:8080/survivors?alive=true"
-curl -i "http://localhost:8080/survivors?alive=false"
+check 204 POST "/survivors/$james/sprint"
+json 204 POST "/survivors/$james/inventory" "{\"itemId\":$drink}"
+check 204 POST "/survivors/$james/inventory/$drink/use"
+check 200 GET "/survivors/$james"
+check 204 POST "/survivors/$james/sprint"
+check 204 POST "/survivors/$james/sprint"
+check 409 POST "/survivors/$james/sprint"
 
-curl -i "http://localhost:8080/survivors?alive=maybe"
-curl -i "http://localhost:8080/survivors?alive=true&alive=false"
+json 204 POST "/survivors/$heather/damage" '{"amount":100}'
+check 200 GET '/survivors?alive=false'
+check 200 GET '/survivors?alive=false&name=Heath'
+check 200 GET '/survivors?name=Heath&alive=true'
+check 409 POST "/survivors/$heather/sprint"
 
-curl -i -X POST http://localhost:8080/items \
-  -H "Content-Type: application/json" \
-  -d '{"type":"medkit"}'
+json 400 POST /survivors '{"name":""}'
+json 400 POST /items '{"type":"unknown"}'
+json 400 POST /items '{"type":'
+json 400 POST "/survivors/$james/damage" '{"amount":0}'
+check 400 GET '/survivors?alive=maybe'
+check 400 GET '/survivors?alive=true&alive=false'
+check 400 GET '/items?type=medkit&type=energyDrink'
+json 400 POST "/survivors/$james/inventory" '{"itemId":-1}'
+json 400 POST "/survivors/$james/inventory" '{"itemId":0}'
+check 400 POST "/survivors/$james/inventory/-1/use"
+check 400 GET '/survivors?name=James&name=Heather'
+check 400 GET '/survivors?alive='
+check 400 GET '/items?type='
+check 400 GET /items/abc
+check 404 GET "/items/$drink/something"
+check 404 POST "/survivors/$james/unknown"
+check 405 PUT /items
+check 405 GET "/survivors/$james/damage"
 
-curl -i -X POST http://localhost:8080/items \
-  -H "Content-Type: application/json" \
-  -d '{"type":"energyDrink"}'
+printf -v oversized '{"type":"medkit"}%*s' 16368 ''
+json 413 POST /items "$oversized"
 
-curl -i http://localhost:8080/items
-curl -i http://localhost:8080/items/1
-curl -i "http://localhost:8080/items?type=medkit"
+check 204 DELETE "/survivors/$james"
+check 204 DELETE "/survivors/$heather"
+check 404 GET "/survivors/$james"
 
-curl -i "http://localhost:8080/items?type=medkit&source=test"
-curl -i "http://localhost:8080/items?source=test&type=energy%44rink"
-curl -i "http://localhost:8080/items?prototype=medkit"
-curl -i "http://localhost:8080/items?type=unknown"
-curl -i "http://localhost:8080/items?type="
-curl -i "http://localhost:8080/items?type=medkit&type=energyDrink"
-
-curl -i -X PUT http://localhost:8080/items/2 \
-  -H "Content-Type: application/json" \
-  -d '{"type":"energyDrink"}'
-
-curl -i http://localhost:8080/items/2
-
-curl -i -X POST http://localhost:8080/survivors/1/inventory \
-  -H "Content-Type: application/json" \
-  -d '{"itemId":1}'
-
-curl -i http://localhost:8080/survivors/1
-
-curl -i -X POST http://localhost:8080/survivors/1/inventory/1/use
-
-curl -i http://localhost:8080/survivors/1
-
-curl -i -X POST http://localhost:8080/survivors/1/inventory \
-  -H "Content-Type: application/json" \
-  -d '{"itemId":2}'
-
-curl -i -X POST http://localhost:8080/survivors/1/sprint
-curl -i http://localhost:8080/survivors/1
-
-curl -i -X POST http://localhost:8080/survivors/1/inventory/2/use
-
-curl -i http://localhost:8080/survivors/1
-
-curl -i -X POST http://localhost:8080/survivors/1/sprint
-curl -i -X POST http://localhost:8080/survivors/1/sprint
-curl -i -X POST http://localhost:8080/survivors/1/sprint
-curl -i http://localhost:8080/survivors/1
-
-curl -i -X POST http://localhost:8080/survivors/999/sprint
-curl -i http://localhost:8080/survivors/1/sprint
-
-curl -i -X PUT http://localhost:8080/survivors/1 \
-  -H "Content-Type: application/json" \
-  -d '{"name":"James Updated"}'
-
-curl -i http://localhost:8080/survivors/1
-
-curl -i -X POST http://localhost:8080/items \
-  -H "Content-Type: application/json" \
-  -d '{"type":"medkit"}'
-
-curl -i -X PUT http://localhost:8080/items/3 \
-  -H "Content-Type: application/json" \
-  -d '{"type":"energyDrink"}'
-
-curl -i http://localhost:8080/items/3
-
-curl -i -X DELETE http://localhost:8080/items/3
-
-curl -i -X DELETE http://localhost:8080/survivors/1
-
-curl -i http://localhost:8080/survivors/999
-curl -i http://localhost:8080/items/999
-
-curl -i -X POST http://localhost:8080/items \
-  -H "Content-Type: application/json" \
-  -d '{"type":"unknown"}'
-
-curl -i -X POST http://localhost:8080/survivors/999/inventory \
-  -H "Content-Type: application/json" \
-  -d '{"itemId":999}'
-
-curl -i -X POST http://localhost:8080/survivors/999/inventory/999/use
-
-curl -i -X POST http://localhost:8080/survivors \
-  -H "Content-Type: application/json" \
-  -d '{"name":""}'
-
-curl -i -X PUT http://localhost:8080/survivors/999 \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Nobody"}'
-
-curl -i -X DELETE http://localhost:8080/items/999
-
-curl -i -X POST http://localhost:8080/survivors \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Heather"}'
-
-curl -i -X POST http://localhost:8080/survivors/2/damage \
-  -H "Content-Type: application/json" \
-  -d '{"amount":50}'
-
-curl -i http://localhost:8080/survivors/2
-
-curl -i -X POST http://localhost:8080/items \
-  -H "Content-Type: application/json" \
-  -d '{"type":"medkit"}'
-
-curl -i -X POST http://localhost:8080/survivors/2/inventory \
-  -H "Content-Type: application/json" \
-  -d '{"itemId":4}'
-
-curl -i -X POST http://localhost:8080/survivors/2/inventory/4/use
-
-curl -i http://localhost:8080/survivors/2
-
-curl -i -X POST http://localhost:8080/survivors/2/inventory/4/use
-
-curl -i -X POST http://localhost:8080/survivors/2/damage \
-  -H "Content-Type: application/json" \
-  -d '{"amount":100}'
-
-curl -i -X POST http://localhost:8080/survivors \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Harry"}'
-
-curl -i http://localhost:8080/survivors
-curl -i "http://localhost:8080/survivors?alive=true"
-curl -i "http://localhost:8080/survivors?alive=false"
-curl -i "http://localhost:8080/survivors?alive=false&name=heath"
-curl -i "http://localhost:8080/survivors?name=heath&alive=true"
+printf '%s HTTP checks passed\n' "$checks"

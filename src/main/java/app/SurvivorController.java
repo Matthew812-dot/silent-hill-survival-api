@@ -1,0 +1,130 @@
+package app;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@RestController
+@RequestMapping("/survivors")
+public class SurvivorController {
+    private final SurvivalService service;
+    private final JsonMapper mapper;
+
+    public SurvivorController(SurvivalService service, JsonMapper mapper) {
+        this.service = service;
+        this.mapper = mapper;
+    }
+
+    @GetMapping
+    List<SurvivorSnapshot> list(@RequestParam MultiValueMap<String, String> parameters) {
+        String name = RequestParameters.singleValue(parameters, "name");
+        String alive = RequestParameters.singleValue(parameters, "alive");
+        return service.listSurvivors(name, parseAlive(alive));
+    }
+
+    @GetMapping("/{id}")
+    SurvivorSnapshot get(@PathVariable String id) {
+        SurvivorSnapshot survivor = service.getSurvivorSnapshot(RequestParameters.parseId(id));
+        requireSurvivor(survivor != null);
+        return survivor;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    Map<String, Integer> create(InputStream input) throws IOException {
+        return Map.of("id", service.createSurvivor(readName(input)));
+    }
+
+    @PutMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void update(@PathVariable String id, InputStream input) throws IOException {
+        requireSurvivor(service.updateSurvivor(RequestParameters.parseId(id), readName(input)));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable String id) {
+        requireSurvivor(service.deleteSurvivor(RequestParameters.parseId(id)));
+    }
+
+    @PostMapping("/{id}/sprint")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void sprint(@PathVariable String id) {
+        switch (service.sprintSurvivor(RequestParameters.parseId(id))) {
+            case SUCCESS -> {}
+            case SURVIVOR_NOT_FOUND -> requireSurvivor(false);
+            case CANNOT_SPRINT -> throw new ResponseStatusException(HttpStatus.CONFLICT, "Survivor cannot sprint");
+        }
+    }
+
+    @PostMapping("/{id}/damage")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void damage(@PathVariable String id, InputStream input) throws IOException {
+        int survivorId = RequestParameters.parseId(id);
+        int amount = readInteger(input, "amount", "Invalid damage amount");
+        if (amount <= 0) {
+            throw new BadRequestException("Invalid damage amount");
+        }
+        requireSurvivor(service.damageSurvivor(survivorId, amount));
+    }
+
+    @PostMapping("/{id}/inventory")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void addItem(@PathVariable String id, InputStream input) throws IOException {
+        int survivorId = RequestParameters.parseId(id);
+        int itemId = RequestParameters.requirePositiveId(readInteger(input, "itemId", "Invalid itemId"));
+        if (!service.addItemToInventory(survivorId, itemId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot add item");
+        }
+    }
+
+    @PostMapping("/{id}/inventory/{itemId}/use")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void useItem(@PathVariable String id, @PathVariable String itemId) {
+        if (!service.useInventoryItem(RequestParameters.parseId(id), RequestParameters.parseId(itemId))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot use item");
+        }
+    }
+
+    private String readName(InputStream input) throws IOException {
+        JsonNode json = RequestBody.readJson(input, mapper);
+        JsonNode name = json == null ? null : json.get("name");
+        if (name == null || !name.isString() || name.asString().isBlank()) {
+            throw new BadRequestException("Invalid name");
+        }
+        return name.asString();
+    }
+
+    private int readInteger(InputStream input, String field, String message) throws IOException {
+        JsonNode json = RequestBody.readJson(input, mapper);
+        JsonNode value = json == null ? null : json.get(field);
+        if (value == null || !value.isIntegralNumber() || !value.canConvertToInt()) {
+            throw new BadRequestException(message);
+        }
+        return value.asInt();
+    }
+
+    private void requireSurvivor(boolean found) {
+        if (!found) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Survivor not found");
+        }
+    }
+
+    private Boolean parseAlive(String value) {
+        if (value == null) {
+            return null;
+        }
+        return switch (value) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new BadRequestException("alive must be true or false");
+        };
+    }
+}
