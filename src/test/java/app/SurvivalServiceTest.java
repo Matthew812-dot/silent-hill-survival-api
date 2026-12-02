@@ -56,9 +56,25 @@ class SurvivalServiceTest {
 
         assertEquals(2, service.countAliveSurvivors());
         assertEquals(1, service.findSurvivorsByName("HEATH").size());
-        assertEquals(java.util.Set.of(heather), service.filterSurvivorsWithIds("HEATH", false).keySet());
-        assertTrue(service.filterSurvivorsWithIds("heath", true).isEmpty());
-        assertTrue(service.filterSurvivorsWithIds(null, true).containsKey(james));
+        assertEquals(java.util.List.of(heather), service.listSurvivors("HEATH", false).stream().map(SurvivorSnapshot::id).toList());
+        assertTrue(service.listSurvivors("heath", true).isEmpty());
+        assertTrue(service.listSurvivors(null, true).stream().anyMatch(survivor -> survivor.id() == james));
+    }
+
+    @Test
+    void snapshotsKeepTheStateAtTheTimeOfFiltering() {
+        int id = service.createSurvivor("James");
+        SurvivorSnapshot fromList = service.listSurvivors(null, true).getFirst();
+        SurvivorSnapshot fromDetail = service.getSurvivorSnapshot(id);
+
+        service.sprintSurvivor(id);
+        service.damageSurvivor(id, 100);
+        service.updateSurvivor(id, "James Mason");
+
+        assertEquals(new SurvivorSnapshot(id, "James", 100, 100), fromList);
+        assertEquals(fromList, fromDetail);
+        assertTrue(service.listSurvivors(null, true).isEmpty());
+        assertEquals(new SurvivorSnapshot(id, "James Mason", 0, 60), service.listSurvivors(null, false).getFirst());
     }
 
     @Test

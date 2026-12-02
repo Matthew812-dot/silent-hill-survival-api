@@ -1,13 +1,11 @@
 package app;
 
-import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
@@ -25,19 +23,17 @@ public class SurvivorController {
     }
 
     @GetMapping
-    List<SurvivorResponse> list(HttpServletRequest request) {
-        SurvivorFilters filters = readFilters(request.getQueryString());
-        return service.filterSurvivorsWithIds(filters.name(), filters.alive()).entrySet().stream()
-                .map(entry -> SurvivorResponse.from(entry.getKey(), entry.getValue()))
-                .toList();
+    List<SurvivorSnapshot> list(@RequestParam MultiValueMap<String, String> parameters) {
+        String name = RequestParameters.singleValue(parameters, "name");
+        String alive = RequestParameters.singleValue(parameters, "alive");
+        return service.listSurvivors(name, parseAlive(alive));
     }
 
     @GetMapping("/{id}")
-    SurvivorResponse get(@PathVariable String id) {
-        int survivorId = RequestParameters.parseId(id);
-        Survivor survivor = service.getSurvivor(survivorId);
+    SurvivorSnapshot get(@PathVariable String id) {
+        SurvivorSnapshot survivor = service.getSurvivorSnapshot(RequestParameters.parseId(id));
         requireSurvivor(survivor != null);
-        return SurvivorResponse.from(survivorId, survivor);
+        return survivor;
     }
 
     @PostMapping
@@ -83,7 +79,7 @@ public class SurvivorController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void addItem(@PathVariable String id, InputStream input) throws IOException {
         int survivorId = RequestParameters.parseId(id);
-        int itemId = readInteger(input, "itemId", "Invalid itemId");
+        int itemId = RequestParameters.requirePositiveId(readInteger(input, "itemId", "Invalid itemId"));
         if (!service.addItemToInventory(survivorId, itemId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot add item");
         }
@@ -121,57 +117,14 @@ public class SurvivorController {
         }
     }
 
-    private SurvivorFilters readFilters(String rawQuery) {
-        String name = null;
-        Boolean alive = null;
-        if (rawQuery == null) {
-            return new SurvivorFilters(name, alive);
+    private Boolean parseAlive(String value) {
+        if (value == null) {
+            return null;
         }
-
-        for (String parameter : rawQuery.split("&")) {
-            String[] parts = parameter.split("=", 2);
-            String key = decodeFilter(parts[0]);
-            if (!key.equals("name") && !key.equals("alive")) {
-                continue;
-            }
-            if (parts.length != 2) {
-                throw new BadRequestException("Expected a value for " + key);
-            }
-
-            String value = decodeFilter(parts[1]);
-            if (key.equals("name")) {
-                if (name != null) {
-                    throw new BadRequestException("Expected a single name filter");
-                }
-                name = value;
-            } else {
-                if (alive != null) {
-                    throw new BadRequestException("Expected a single alive filter");
-                }
-                alive = switch (value) {
-                    case "true" -> true;
-                    case "false" -> false;
-                    default -> throw new BadRequestException("alive must be true or false");
-                };
-            }
-        }
-
-        return new SurvivorFilters(name, alive);
-    }
-
-    private String decodeFilter(String value) {
-        try {
-            return URLDecoder.decode(value, StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Invalid survivor filter", e);
-        }
-    }
-
-    private record SurvivorFilters(String name, Boolean alive) {}
-
-    private record SurvivorResponse(int id, String name, int health, int stamina) {
-        static SurvivorResponse from(int id, Survivor survivor) {
-            return new SurvivorResponse(id, survivor.getName(), survivor.getHealth(), survivor.getStamina());
-        }
+        return switch (value) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new BadRequestException("alive must be true or false");
+        };
     }
 }

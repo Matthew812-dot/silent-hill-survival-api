@@ -143,7 +143,18 @@ public class SurvivalService {
         return new ArrayList<>(filterSurvivorsWithIds(null, true).values());
     }
 
-    synchronized Map<Integer, Survivor> filterSurvivorsWithIds(String name, Boolean alive) {
+    synchronized SurvivorSnapshot getSurvivorSnapshot(int id) {
+        Survivor survivor = repository.findSurvivor(id);
+        return survivor == null ? null : SurvivorSnapshot.from(id, survivor);
+    }
+
+    synchronized List<SurvivorSnapshot> listSurvivors(String name, Boolean alive) {
+        return filterSurvivorsWithIds(name, alive).entrySet().stream()
+                .map(entry -> SurvivorSnapshot.from(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    private Map<Integer, Survivor> filterSurvivorsWithIds(String name, Boolean alive) {
         Map<Integer, Survivor> result = new LinkedHashMap<>();
         String search = name == null ? null : name.toLowerCase(Locale.ROOT);
         for (var entry : repository.survivors().entrySet()) {

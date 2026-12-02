@@ -98,6 +98,12 @@ json 400 POST "/survivors/$james/damage" '{"amount":0}'
 check 400 GET '/survivors?alive=maybe'
 check 400 GET '/survivors?alive=true&alive=false'
 check 400 GET '/items?type=medkit&type=energyDrink'
+json 400 POST "/survivors/$james/inventory" '{"itemId":-1}'
+json 400 POST "/survivors/$james/inventory" '{"itemId":0}'
+check 400 POST "/survivors/$james/inventory/-1/use"
+check 400 GET '/survivors?name=James&name=Heather'
+check 400 GET '/survivors?alive='
+check 400 GET '/items?type='
 check 400 GET /items/abc
 check 404 GET "/items/$drink/something"
 check 404 POST "/survivors/$james/unknown"

@@ -1,13 +1,11 @@
 package app;
 
-import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,8 +22,11 @@ public class ItemController {
     }
 
     @GetMapping
-    List<ItemResponse> list(HttpServletRequest request) {
-        String type = readTypeFilter(request.getQueryString());
+    List<ItemResponse> list(@RequestParam MultiValueMap<String, String> parameters) {
+        String type = RequestParameters.singleValue(parameters, "type");
+        if (type != null && type.isBlank()) {
+            throw new BadRequestException("Empty type value");
+        }
         Map<Integer, Item> items = type == null
                 ? service.getAllItemsWithIds()
                 : service.getItemsByTypeWithIds(type);
@@ -76,37 +77,6 @@ public class ItemController {
     private void requireItem(boolean found) {
         if (!found) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found");
-        }
-    }
-
-    private String readTypeFilter(String rawQuery) {
-        if (rawQuery == null) {
-            return null;
-        }
-
-        String type = null;
-        for (String parameter : rawQuery.split("&")) {
-            String[] parts = parameter.split("=", 2);
-            String name = decodeFilter(parts[0]);
-            if (!name.equals("type")) {
-                continue;
-            }
-            if (type != null || parts.length != 2) {
-                throw new BadRequestException("Expected a single type value");
-            }
-            type = decodeFilter(parts[1]);
-            if (type.isBlank()) {
-                throw new BadRequestException("Empty type value");
-            }
-        }
-        return type;
-    }
-
-    private String decodeFilter(String value) {
-        try {
-            return URLDecoder.decode(value, StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Invalid type filter", e);
         }
     }
 
