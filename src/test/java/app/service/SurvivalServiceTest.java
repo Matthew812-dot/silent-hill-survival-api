@@ -1,9 +1,14 @@
-package app;
+package app.service;
+
+import app.model.EnergyDrink;
+import app.model.Medkit;
+import app.repository.SurvivalRepository;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import static app.SurvivalService.SprintResult.*;
+import static app.service.SurvivalService.SprintResult.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SurvivalServiceTest {
@@ -20,10 +25,10 @@ class SurvivalServiceTest {
         int second = service.createSurvivor("Heather");
 
         assertNotEquals(first, second);
-        assertEquals("James", service.getSurvivor(first).getName());
-        assertEquals(100, service.getSurvivor(first).getHealth());
-        assertEquals(100, service.getSurvivor(first).getStamina());
-        assertEquals(2, service.getAllSurvivors().size());
+        assertEquals("James", service.getSurvivorSnapshot(first).name());
+        assertEquals(100, service.getSurvivorSnapshot(first).health());
+        assertEquals(100, service.getSurvivorSnapshot(first).stamina());
+        assertEquals(2, service.listSurvivors(null, null).size());
     }
 
     @Test
@@ -33,7 +38,7 @@ class SurvivalServiceTest {
         assertTrue(service.updateSurvivor(id, "James Mason"));
         assertFalse(service.updateSurvivor(id, " "));
         assertFalse(service.updateSurvivor(999, "Missing"));
-        assertEquals("James Mason", service.getSurvivor(id).getName());
+        assertEquals("James Mason", service.getSurvivorSnapshot(id).name());
     }
 
     @Test
@@ -42,9 +47,9 @@ class SurvivalServiceTest {
 
         assertFalse(service.damageSurvivor(999, 10));
         assertTrue(service.damageSurvivor(id, 55));
-        assertEquals(45, service.getSurvivor(id).getHealth());
+        assertEquals(45, service.getSurvivorSnapshot(id).health());
         assertTrue(service.damageSurvivor(id, Integer.MAX_VALUE));
-        assertEquals(0, service.getSurvivor(id).getHealth());
+        assertEquals(0, service.getSurvivorSnapshot(id).health());
     }
 
     @Test
@@ -54,9 +59,9 @@ class SurvivalServiceTest {
         service.createSurvivor("Harry");
         service.damageSurvivor(heather, 100);
 
-        assertEquals(2, service.countAliveSurvivors());
-        assertEquals(1, service.findSurvivorsByName("HEATH").size());
-        assertEquals(java.util.List.of(heather), service.listSurvivors("HEATH", false).stream().map(SurvivorSnapshot::id).toList());
+        assertEquals(2, service.listSurvivors(null, true).size());
+        assertEquals(1, service.listSurvivors("HEATH", null).size());
+        assertEquals(List.of(heather), service.listSurvivors("HEATH", false).stream().map(SurvivorSnapshot::id).toList());
         assertTrue(service.listSurvivors("heath", true).isEmpty());
         assertTrue(service.listSurvivors(null, true).stream().anyMatch(survivor -> survivor.id() == james));
     }
@@ -82,25 +87,29 @@ class SurvivalServiceTest {
         int id = service.createSurvivor("James");
 
         assertEquals(SUCCESS, service.sprintSurvivor(id));
-        assertEquals(60, service.getSurvivor(id).getStamina());
+        assertEquals(60, service.getSurvivorSnapshot(id).stamina());
         assertEquals(SUCCESS, service.sprintSurvivor(id));
         assertEquals(CANNOT_SPRINT, service.sprintSurvivor(id));
-        assertEquals(20, service.getSurvivor(id).getStamina());
+        assertEquals(20, service.getSurvivorSnapshot(id).stamina());
     }
 
     @Test
     void sprintAllowsExactlyFortyAndRejectsDeadOrMissingSurvivor() {
         int id = service.createSurvivor("James");
-        service.sprintSurvivor(id);
-        service.sprintSurvivor(id);
-        service.getSurvivor(id).restoreStamina(20);
-
         assertEquals(SUCCESS, service.sprintSurvivor(id));
-        assertEquals(0, service.getSurvivor(id).getStamina());
-        service.getSurvivor(id).restoreStamina(100);
-        service.damageSurvivor(id, 100);
-        assertEquals(CANNOT_SPRINT, service.sprintSurvivor(id));
-        assertEquals(100, service.getSurvivor(id).getStamina());
+        assertEquals(SUCCESS, service.sprintSurvivor(id));
+        useEnergyDrink(id);
+        assertEquals(SUCCESS, service.sprintSurvivor(id));
+        useEnergyDrink(id);
+
+        assertEquals(40, service.getSurvivorSnapshot(id).stamina());
+        assertEquals(SUCCESS, service.sprintSurvivor(id));
+        assertEquals(0, service.getSurvivorSnapshot(id).stamina());
+
+        int dead = service.createSurvivor("Heather");
+        service.damageSurvivor(dead, 100);
+        assertEquals(CANNOT_SPRINT, service.sprintSurvivor(dead));
+        assertEquals(100, service.getSurvivorSnapshot(dead).stamina());
         assertEquals(SURVIVOR_NOT_FOUND, service.sprintSurvivor(999));
     }
 
@@ -112,10 +121,10 @@ class SurvivalServiceTest {
 
         assertTrue(service.addItemToInventory(id, drink));
         assertTrue(service.useInventoryItem(id, drink));
-        assertEquals(90, service.getSurvivor(id).getStamina());
+        assertEquals(90, service.getSurvivorSnapshot(id).stamina());
         assertNull(service.getItem(drink));
         assertFalse(service.useInventoryItem(id, drink));
-        assertEquals(90, service.getSurvivor(id).getStamina());
+        assertEquals(90, service.getSurvivorSnapshot(id).stamina());
     }
 
     @Test
@@ -127,23 +136,28 @@ class SurvivalServiceTest {
 
         assertTrue(service.addItemToInventory(id, first));
         assertTrue(service.useInventoryItem(id, first));
-        assertEquals(95, service.getSurvivor(id).getHealth());
+        assertEquals(95, service.getSurvivorSnapshot(id).health());
         assertTrue(service.addItemToInventory(id, second));
         assertTrue(service.useInventoryItem(id, second));
-        assertEquals(100, service.getSurvivor(id).getHealth());
-        assertEquals(100, service.getSurvivor(id).getStamina());
+        assertEquals(100, service.getSurvivorSnapshot(id).health());
+        assertEquals(100, service.getSurvivorSnapshot(id).stamina());
     }
 
     @Test
     void energyDrinkCannotExceedMaximumStamina() {
         int id = service.createSurvivor("James");
-        service.sprintSurvivor(id);
-        service.getSurvivor(id).restoreStamina(25);
-        int drink = service.createItem(new EnergyDrink());
+        assertEquals(SUCCESS, service.sprintSurvivor(id));
+        useEnergyDrink(id);
+        assertEquals(90, service.getSurvivorSnapshot(id).stamina());
 
-        assertTrue(service.addItemToInventory(id, drink));
-        assertTrue(service.useInventoryItem(id, drink));
-        assertEquals(100, service.getSurvivor(id).getStamina());
+        useEnergyDrink(id);
+        assertEquals(100, service.getSurvivorSnapshot(id).stamina());
+    }
+
+    private void useEnergyDrink(int survivorId) {
+        int drink = service.createItem(new EnergyDrink());
+        assertTrue(service.addItemToInventory(survivorId, drink));
+        assertTrue(service.useInventoryItem(survivorId, drink));
     }
 
     @Test
@@ -172,7 +186,7 @@ class SurvivalServiceTest {
         assertFalse(service.updateItem(id, null));
         assertTrue(service.updateItem(id, new EnergyDrink()));
         assertInstanceOf(EnergyDrink.class, service.getItem(id));
-        assertTrue(service.getItemsByType("medkit").isEmpty());
+        assertTrue(service.getItemsByTypeWithIds("medkit").isEmpty());
         assertTrue(service.getItemsByTypeWithIds("energyDrink").containsKey(id));
     }
 
@@ -199,7 +213,7 @@ class SurvivalServiceTest {
         assertTrue(service.addItemToInventory(other, kept));
         assertTrue(service.deleteSurvivor(owner));
         assertFalse(service.deleteSurvivor(owner));
-        assertNull(service.getSurvivor(owner));
+        assertNull(service.getSurvivorSnapshot(owner));
         assertNull(service.getItem(owned));
         assertNotNull(service.getItem(kept));
         assertTrue(service.useInventoryItem(other, kept));

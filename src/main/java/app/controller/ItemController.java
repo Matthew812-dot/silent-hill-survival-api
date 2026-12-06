@@ -1,10 +1,16 @@
-package app;
+package app.controller;
+
+import app.model.EnergyDrink;
+import app.model.Item;
+import app.model.Medkit;
+import app.service.SurvivalService;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,7 +49,7 @@ public class ItemController {
         return new ItemResponse(itemId, item.getName());
     }
 
-    @PostMapping
+    @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, Integer> create(InputStream input) throws IOException {
         return Map.of("id", service.createItem(readItem(input)));

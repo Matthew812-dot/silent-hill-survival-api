@@ -1,4 +1,4 @@
-package app;
+package app.model;
 
 public class Survivor {
     private static final int SPRINT_COST = 40;

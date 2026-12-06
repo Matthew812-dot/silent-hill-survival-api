@@ -1,10 +1,15 @@
-package app;
+package app.controller;
+
+import app.service.SurvivalService;
+import app.service.SurvivorSnapshot;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -23,8 +28,12 @@ public class SurvivorController {
     }
 
     @GetMapping
-    List<SurvivorSnapshot> list(@RequestParam MultiValueMap<String, String> parameters) {
+    List<SurvivorSnapshot> list(@RequestParam MultiValueMap<String, String> parameters,
+                                HttpServletRequest request) {
         String name = RequestParameters.singleValue(parameters, "name");
+        if ("".equals(name) && RequestParameters.hasValuelessParameter(request.getQueryString(), "name")) {
+            throw new BadRequestException("Expected a value for name");
+        }
         String alive = RequestParameters.singleValue(parameters, "alive");
         return service.listSurvivors(name, parseAlive(alive));
     }
@@ -36,7 +45,7 @@ public class SurvivorController {
         return survivor;
     }
 
-    @PostMapping
+    @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, Integer> create(InputStream input) throws IOException {
         return Map.of("id", service.createSurvivor(readName(input)));

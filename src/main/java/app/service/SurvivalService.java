@@ -1,7 +1,12 @@
-package app;
+package app.service;
+
+import app.model.EnergyDrink;
+import app.model.Item;
+import app.model.Medkit;
+import app.model.Survivor;
+import app.repository.SurvivalRepository;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -27,27 +32,21 @@ public class SurvivalService {
     public synchronized boolean useInventoryItem(int survivorId, int itemId) {
         Survivor survivor = repository.findSurvivor(survivorId);
         Item item = repository.findItem(itemId);
-        List<Integer> inventory = repository.inventory(survivorId);
-        if (survivor == null || item == null || !inventory.contains(itemId)) {
+        if (survivor == null || item == null || !repository.inventoryContains(survivorId, itemId)) {
             return false;
         }
         item.use(survivor);
-        inventory.remove(Integer.valueOf(itemId));
+        repository.removeFromInventory(survivorId, itemId);
         repository.removeItem(itemId);
         return true;
     }
 
     public synchronized boolean addItemToInventory(int survivorId, int itemId) {
-        List<Integer> inventory = repository.inventory(survivorId);
-        if (inventory == null || repository.findItem(itemId) == null) {
+        if (repository.findSurvivor(survivorId) == null || repository.findItem(itemId) == null
+                || repository.isItemAssigned(itemId)) {
             return false;
         }
-        for (List<Integer> existing : repository.inventories()) {
-            if (existing.contains(itemId)) {
-                return false;
-            }
-        }
-        inventory.add(itemId);
+        repository.addToInventory(survivorId, itemId);
         return true;
     }
 
@@ -55,27 +54,16 @@ public class SurvivalService {
         return repository.findItem(id);
     }
 
-    public synchronized Survivor getSurvivor(int id) {
-        return repository.findSurvivor(id);
-    }
-
-    public synchronized int countAliveSurvivors() {
-        return getAliveSurvivors().size();
-    }
-
     public synchronized boolean deleteItem(int id) {
-        for (List<Integer> inventory : repository.inventories()) {
-            inventory.remove(Integer.valueOf(id));
-        }
+        repository.removeFromInventories(id);
         return repository.removeItem(id);
     }
 
     public synchronized boolean deleteSurvivor(int id) {
-        List<Integer> inventory = repository.inventory(id);
-        if (inventory == null) {
+        if (repository.findSurvivor(id) == null) {
             return false;
         }
-        for (int itemId : inventory) {
+        for (int itemId : repository.inventoryItemIds(id)) {
             repository.removeItem(itemId);
         }
         repository.removeSurvivor(id);
@@ -122,40 +110,13 @@ public class SurvivalService {
         return true;
     }
 
-    public synchronized boolean useItem(int survivorId, Item item) {
-        Survivor survivor = repository.findSurvivor(survivorId);
-        if (survivor == null || item == null) {
-            return false;
-        }
-        item.use(survivor);
-        return true;
-    }
-
-    public synchronized Collection<Survivor> getAllSurvivors() {
-        return new ArrayList<>(repository.survivors().values());
-    }
-
-    public synchronized Collection<Survivor> findSurvivorsByName(String name) {
-        return new ArrayList<>(filterSurvivorsWithIds(name, null).values());
-    }
-
-    public synchronized Collection<Survivor> getAliveSurvivors() {
-        return new ArrayList<>(filterSurvivorsWithIds(null, true).values());
-    }
-
-    synchronized SurvivorSnapshot getSurvivorSnapshot(int id) {
+    public synchronized SurvivorSnapshot getSurvivorSnapshot(int id) {
         Survivor survivor = repository.findSurvivor(id);
         return survivor == null ? null : SurvivorSnapshot.from(id, survivor);
     }
 
-    synchronized List<SurvivorSnapshot> listSurvivors(String name, Boolean alive) {
-        return filterSurvivorsWithIds(name, alive).entrySet().stream()
-                .map(entry -> SurvivorSnapshot.from(entry.getKey(), entry.getValue()))
-                .toList();
-    }
-
-    private Map<Integer, Survivor> filterSurvivorsWithIds(String name, Boolean alive) {
-        Map<Integer, Survivor> result = new LinkedHashMap<>();
+    public synchronized List<SurvivorSnapshot> listSurvivors(String name, Boolean alive) {
+        List<SurvivorSnapshot> result = new ArrayList<>();
         String search = name == null ? null : name.toLowerCase(Locale.ROOT);
         for (var entry : repository.survivors().entrySet()) {
             Survivor survivor = entry.getValue();
@@ -164,25 +125,17 @@ public class SurvivalService {
             boolean matchesName = search == null
                     || survivor.getName().toLowerCase(Locale.ROOT).contains(search);
             if (matchesAlive && matchesName) {
-                result.put(entry.getKey(), survivor);
+                result.add(SurvivorSnapshot.from(entry.getKey(), survivor));
             }
         }
-        return result;
+        return List.copyOf(result);
     }
 
-    public synchronized Collection<Item> getAllItems() {
-        return new ArrayList<>(getAllItemsWithIds().values());
-    }
-
-    synchronized Map<Integer, Item> getAllItemsWithIds() {
+    public synchronized Map<Integer, Item> getAllItemsWithIds() {
         return repository.items();
     }
 
-    public synchronized Collection<Item> getItemsByType(String type) {
-        return new ArrayList<>(getItemsByTypeWithIds(type).values());
-    }
-
-    synchronized Map<Integer, Item> getItemsByTypeWithIds(String type) {
+    public synchronized Map<Integer, Item> getItemsByTypeWithIds(String type) {
         Map<Integer, Item> result = new LinkedHashMap<>();
         for (var entry : repository.items().entrySet()) {
             Item item = entry.getValue();

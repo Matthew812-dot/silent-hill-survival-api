@@ -1,10 +1,11 @@
-package app;
+package app.controller;
 
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
@@ -23,6 +24,11 @@ public class ApiErrors {
         return ResponseEntity.status(413)
                 .header(HttpHeaders.CONNECTION, "close")
                 .body(Map.of("error", error.getMessage()));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    ResponseEntity<Void> notAcceptable(HttpMediaTypeNotAcceptableException error) {
+        return ResponseEntity.status(error.getStatusCode()).headers(error.getHeaders()).build();
     }
 
     @ExceptionHandler(Exception.class)

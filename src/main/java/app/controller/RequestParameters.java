@@ -1,7 +1,11 @@
-package app;
+package app.controller;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 
 final class RequestParameters {
     private RequestParameters() {}
@@ -25,6 +29,12 @@ final class RequestParameters {
             throw new BadRequestException("Invalid ID");
         }
         return id;
+    }
+
+    static boolean hasValuelessParameter(String rawQuery, String name) {
+        return UriComponentsBuilder.newInstance().query(rawQuery).build().getQueryParams().entrySet().stream()
+                .anyMatch(entry -> entry.getValue().stream().anyMatch(Objects::isNull)
+                        && UriUtils.decode(entry.getKey(), StandardCharsets.UTF_8).equals(name));
     }
 
     static String singleValue(MultiValueMap<String, String> parameters, String name) {

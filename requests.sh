@@ -28,8 +28,9 @@ check() {
 
 json() {
     local expected=$1 method=$2 path=$3 body=$4
+    shift 4
     check "$expected" "$method" "$path" \
-        --header 'Content-Type: application/json' --data-binary "$body"
+        --header 'Content-Type: application/json' --data-binary "$body" "$@"
 }
 
 create() {
@@ -43,6 +44,22 @@ create() {
 }
 
 check 200 GET /ping
+
+check 200 GET /survivors
+survivors_before=$response
+json 406 POST /survivors '{"name":"Rejected"}' --header 'Accept: application/xml'
+json 406 POST /survivors '{"name":"Rejected"}' --header 'Accept: application/xml'
+check 200 GET /survivors
+[[ "$response" == "$survivors_before" ]]
+check 400 GET '/survivors?name'
+check 400 GET '/survivors?n%61me'
+check 200 GET '/survivors?name='
+
+check 200 GET /items
+items_before=$response
+json 406 POST /items '{"type":"medkit"}' --header 'Accept: application/xml'
+check 200 GET /items
+[[ "$response" == "$items_before" ]]
 
 create /survivors '{"name":"James"}'
 james=$created_id
