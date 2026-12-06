@@ -1,4 +1,4 @@
-package app;
+package app.controller;
 
 final class BadRequestException extends RuntimeException {
     BadRequestException(String message) {
