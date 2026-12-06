@@ -1,0 +1,26 @@
+package app.repository;
+
+import java.util.List;
+
+import app.model.Item;
+import app.model.Survivor;
+import java.util.Map;
+
+public interface SurvivalRepository {
+    int addSurvivor(Survivor survivor);
+    int addItem(Item item);
+    Survivor findSurvivor(int id);
+    Item findItem(int id);
+    Map<Integer, Survivor> survivors();
+    Map<Integer, Item> items();
+    Survivor lockSurvivor(int id);
+    Item lockItem(int id);
+    boolean inventoryContains(int survivorId, int itemId);
+    boolean isItemAssigned(int itemId);
+    void addToInventory(int survivorId, int itemId);
+    void unassignItem(int survivorId, int itemId);
+    List<ItemOwnerView> listWithOwners();
+    void replaceItem(int id, Item item);
+    boolean removeItem(int id);
+    void removeSurvivor(int id);
+}
