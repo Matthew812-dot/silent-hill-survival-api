@@ -4,6 +4,7 @@ import app.model.EnergyDrink;
 import app.model.Item;
 import app.model.Medkit;
 import app.service.SurvivalService;
+import app.repository.ItemOwnerView;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -40,6 +41,11 @@ public class ItemController {
         return items.entrySet().stream()
                 .map(entry -> new ItemResponse(entry.getKey(), entry.getValue().getName()))
                 .toList();
+    }
+
+    @GetMapping("/with-owners")
+    List<ItemOwnerView> listWithOwners() {
+        return service.listItemsWithOwners();
     }
 
     @GetMapping("/{id}")

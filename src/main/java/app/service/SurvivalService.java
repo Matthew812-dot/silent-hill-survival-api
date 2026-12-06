@@ -5,6 +5,7 @@ import app.model.Item;
 import app.model.Medkit;
 import app.model.Survivor;
 import app.repository.SurvivalRepository;
+import app.repository.ItemOwnerView;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -49,6 +50,20 @@ public class SurvivalService {
         }
         repository.addToInventory(survivorId, itemId);
         return true;
+    }
+
+    public boolean dropItem(int survivorId, int itemId) {
+        if (repository.lockSurvivor(survivorId) == null || repository.lockItem(itemId) == null
+                || !repository.inventoryContains(survivorId, itemId)) {
+            return false;
+        }
+        repository.unassignItem(survivorId, itemId);
+        return true;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ItemOwnerView> listItemsWithOwners() {
+        return repository.listWithOwners();
     }
 
     public Item getItem(int id) {

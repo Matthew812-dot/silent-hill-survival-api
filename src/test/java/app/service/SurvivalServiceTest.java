@@ -154,6 +154,19 @@ class SurvivalServiceTest {
         assertEquals(100, service.getSurvivorSnapshot(id).stamina());
     }
 
+    @Test
+    void droppedItemCanBeAssignedToAnotherSurvivor() {
+        int first = service.createSurvivor("James");
+        int second = service.createSurvivor("Heather");
+        int item = service.createItem(new Medkit());
+        assertTrue(service.addItemToInventory(first, item));
+        assertFalse(service.dropItem(second, item));
+        assertTrue(service.dropItem(first, item));
+        assertNull(service.listItemsWithOwners().getFirst().ownerId());
+        assertTrue(service.addItemToInventory(second, item));
+        assertEquals("Heather", service.listItemsWithOwners().getFirst().ownerName());
+    }
+
     private void useEnergyDrink(int survivorId) {
         int drink = service.createItem(new EnergyDrink());
         assertTrue(service.addItemToInventory(survivorId, drink));

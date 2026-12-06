@@ -1,5 +1,7 @@
 package app.repository;
 
+import java.util.List;
+
 import app.model.Item;
 import app.model.Survivor;
 import java.util.LinkedHashMap;
@@ -65,6 +67,14 @@ public class DatabaseSurvivalRepository implements SurvivalRepository {
 
     public void addToInventory(int survivorId, int itemId) {
         items.getReferenceById(itemId).assign(survivors.getReferenceById(survivorId));
+    }
+
+    public void unassignItem(int survivorId, int itemId) {
+        items.getReferenceById(itemId).assign(null);
+    }
+
+    public List<ItemOwnerView> listWithOwners() {
+        return items.listWithOwners();
     }
 
     public void replaceItem(int id, Item item) {

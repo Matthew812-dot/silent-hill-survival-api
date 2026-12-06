@@ -101,6 +101,13 @@ check 200 GET "/survivors/$james"
 json 204 POST "/survivors/$james/damage" '{"amount":50}'
 json 204 POST "/survivors/$james/inventory" "{\"itemId\":$medkit}"
 json 409 POST "/survivors/$heather/inventory" "{\"itemId\":$medkit}"
+check 200 GET /items/with-owners
+[[ "$response" == *"\"ownerId\":$james,"* ]]
+check 409 DELETE "/survivors/$heather/inventory/$medkit"
+check 204 DELETE "/survivors/$james/inventory/$medkit"
+check 409 DELETE "/survivors/$james/inventory/$medkit"
+check 200 GET "/items/$medkit"
+json 204 POST "/survivors/$james/inventory" "{\"itemId\":$medkit}"
 check 400 POST "/survivors/$james/inventory/$medkit;v=1/use"
 check 204 POST "/survivors/$james/inventory/$medkit/use"
 check 409 POST "/survivors/$james/inventory/$medkit/use"

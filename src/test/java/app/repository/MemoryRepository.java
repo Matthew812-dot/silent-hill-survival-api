@@ -61,6 +61,20 @@ public class MemoryRepository implements SurvivalRepository {
         inventories.get(survivorId).add(itemId);
     }
 
+    public void unassignItem(int survivorId, int itemId) {
+        inventories.get(survivorId).remove(Integer.valueOf(itemId));
+    }
+
+    public List<ItemOwnerView> listWithOwners() {
+        return items.entrySet().stream().map(entry -> {
+            Integer owner = inventories.entrySet().stream()
+                    .filter(inventory -> inventory.getValue().contains(entry.getKey()))
+                    .map(Map.Entry::getKey).findFirst().orElse(null);
+            return new ItemOwnerView(entry.getKey(), entry.getValue().getName(), owner,
+                    owner == null ? null : survivors.get(owner).getName());
+        }).toList();
+    }
+
     public void replaceItem(int id, Item item) {
         items.put(id, item);
     }

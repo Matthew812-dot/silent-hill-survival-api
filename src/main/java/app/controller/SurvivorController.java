@@ -94,6 +94,16 @@ public class SurvivorController {
         }
     }
 
+    @DeleteMapping("/{id}/inventory/{itemId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void dropItem(@PathVariable String id, @PathVariable String itemId, HttpServletRequest request) {
+        int owner = RequestParameters.resourceId(id, request);
+        int item = RequestParameters.inventoryItemId(itemId, request);
+        if (!service.dropItem(owner, item)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Item is not in this inventory");
+        }
+    }
+
     @PostMapping("/{id}/inventory/{itemId}/use")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void useItem(@PathVariable String id, @PathVariable String itemId, HttpServletRequest request) {
