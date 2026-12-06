@@ -12,8 +12,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class SurvivalService {
     private final SurvivalRepository repository;
 
@@ -21,28 +23,27 @@ public class SurvivalService {
         this.repository = repository;
     }
 
-    public synchronized int createItem(Item item) {
+    public int createItem(Item item) {
         return repository.addItem(item);
     }
 
-    public synchronized int createSurvivor(String name) {
+    public int createSurvivor(String name) {
         return repository.addSurvivor(new Survivor(name));
     }
 
-    public synchronized boolean useInventoryItem(int survivorId, int itemId) {
-        Survivor survivor = repository.findSurvivor(survivorId);
-        Item item = repository.findItem(itemId);
+    public boolean useInventoryItem(int survivorId, int itemId) {
+        Survivor survivor = repository.lockSurvivor(survivorId);
+        Item item = repository.lockItem(itemId);
         if (survivor == null || item == null || !repository.inventoryContains(survivorId, itemId)) {
             return false;
         }
         item.use(survivor);
-        repository.removeFromInventory(survivorId, itemId);
         repository.removeItem(itemId);
         return true;
     }
 
-    public synchronized boolean addItemToInventory(int survivorId, int itemId) {
-        if (repository.findSurvivor(survivorId) == null || repository.findItem(itemId) == null
+    public boolean addItemToInventory(int survivorId, int itemId) {
+        if (repository.lockSurvivor(survivorId) == null || repository.lockItem(itemId) == null
                 || repository.isItemAssigned(itemId)) {
             return false;
         }
@@ -50,21 +51,17 @@ public class SurvivalService {
         return true;
     }
 
-    public synchronized Item getItem(int id) {
+    public Item getItem(int id) {
         return repository.findItem(id);
     }
 
-    public synchronized boolean deleteItem(int id) {
-        repository.removeFromInventories(id);
+    public boolean deleteItem(int id) {
         return repository.removeItem(id);
     }
 
-    public synchronized boolean deleteSurvivor(int id) {
-        if (repository.findSurvivor(id) == null) {
+    public boolean deleteSurvivor(int id) {
+        if (repository.lockSurvivor(id) == null) {
             return false;
-        }
-        for (int itemId : repository.inventoryItemIds(id)) {
-            repository.removeItem(itemId);
         }
         repository.removeSurvivor(id);
         return true;
@@ -76,16 +73,16 @@ public class SurvivalService {
         CANNOT_SPRINT
     }
 
-    public synchronized SprintResult sprintSurvivor(int id) {
-        Survivor survivor = repository.findSurvivor(id);
+    public SprintResult sprintSurvivor(int id) {
+        Survivor survivor = repository.lockSurvivor(id);
         if (survivor == null) {
             return SprintResult.SURVIVOR_NOT_FOUND;
         }
         return survivor.sprint() ? SprintResult.SUCCESS : SprintResult.CANNOT_SPRINT;
     }
 
-    public synchronized boolean damageSurvivor(int id, int amount) {
-        Survivor survivor = repository.findSurvivor(id);
+    public boolean damageSurvivor(int id, int amount) {
+        Survivor survivor = repository.lockSurvivor(id);
         if (survivor == null) {
             return false;
         }
@@ -93,8 +90,8 @@ public class SurvivalService {
         return true;
     }
 
-    public synchronized boolean updateSurvivor(int id, String name) {
-        Survivor survivor = repository.findSurvivor(id);
+    public boolean updateSurvivor(int id, String name) {
+        Survivor survivor = repository.lockSurvivor(id);
         if (survivor == null || name == null || name.isBlank()) {
             return false;
         }
@@ -102,20 +99,20 @@ public class SurvivalService {
         return true;
     }
 
-    public synchronized boolean updateItem(int id, Item item) {
-        if (repository.findItem(id) == null || item == null) {
+    public boolean updateItem(int id, Item item) {
+        if (repository.lockItem(id) == null || item == null) {
             return false;
         }
         repository.replaceItem(id, item);
         return true;
     }
 
-    public synchronized SurvivorSnapshot getSurvivorSnapshot(int id) {
+    public SurvivorSnapshot getSurvivorSnapshot(int id) {
         Survivor survivor = repository.findSurvivor(id);
         return survivor == null ? null : SurvivorSnapshot.from(id, survivor);
     }
 
-    public synchronized List<SurvivorSnapshot> listSurvivors(String name, Boolean alive) {
+    public List<SurvivorSnapshot> listSurvivors(String name, Boolean alive) {
         List<SurvivorSnapshot> result = new ArrayList<>();
         String search = name == null ? null : name.toLowerCase(Locale.ROOT);
         for (var entry : repository.survivors().entrySet()) {
@@ -131,11 +128,11 @@ public class SurvivalService {
         return List.copyOf(result);
     }
 
-    public synchronized Map<Integer, Item> getAllItemsWithIds() {
+    public Map<Integer, Item> getAllItemsWithIds() {
         return repository.items();
     }
 
-    public synchronized Map<Integer, Item> getItemsByTypeWithIds(String type) {
+    public Map<Integer, Item> getItemsByTypeWithIds(String type) {
         Map<Integer, Item> result = new LinkedHashMap<>();
         for (var entry : repository.items().entrySet()) {
             Item item = entry.getValue();

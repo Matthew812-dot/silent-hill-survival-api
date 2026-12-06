@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: survival
+      POSTGRES_USER: survival
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-survival}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - survival_data:/var/lib/postgresql
+volumes:
+  survival_data:

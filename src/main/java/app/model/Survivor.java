@@ -1,10 +1,25 @@
 package app.model;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+
+@Entity
 public class Survivor {
     private static final int SPRINT_COST = 40;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Integer id;
     private String name;
     private int health;
     private int stamina;
+
+    protected Survivor() {}
+
+    public int getId() {
+        return id;
+    }
 
     public Survivor(String name){
         this.name= name;

@@ -2,7 +2,7 @@ package app.service;
 
 import app.model.EnergyDrink;
 import app.model.Medkit;
-import app.repository.SurvivalRepository;
+import app.repository.MemoryRepository;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,7 +16,7 @@ class SurvivalServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SurvivalService(new SurvivalRepository());
+        service = new SurvivalService(new MemoryRepository());
     }
 
     @Test
