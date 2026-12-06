@@ -115,7 +115,7 @@ public class SurvivorController {
     private String readName(InputStream input) throws IOException {
         JsonNode json = RequestBody.readJson(input, mapper);
         JsonNode name = json == null ? null : json.get("name");
-        if (name == null || !name.isString() || name.asString().isBlank()) {
+        if (name == null || !name.isString() || name.asString().isBlank() || name.asString().indexOf(0) >= 0) {
             throw new BadRequestException("Invalid name");
         }
         return name.asString();

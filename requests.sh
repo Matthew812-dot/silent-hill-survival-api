@@ -44,9 +44,16 @@ create() {
 }
 
 check 200 GET /ping
+check 405 HEAD /ping --head
+check 405 OPTIONS /items
+check 405 HEAD /survivors --head
+check 405 OPTIONS /items/with-owners
 
 check 200 GET /survivors
 survivors_before=$response
+json 400 POST /survivors '{"name":"A\u0000B"}'
+check 200 GET /survivors
+[[ "$response" == "$survivors_before" ]]
 json 406 POST /survivors '{"name":"Rejected"}' --header 'Accept: application/xml'
 json 406 POST /survivors '{"name":"Rejected"}' --header 'Accept: application/xml'
 check 200 GET /survivors
@@ -95,6 +102,9 @@ check 404 GET "/items/$spare"
 
 check 200 GET "/survivors/$james"
 james_before=$response
+json 400 PUT "/survivors/$james" '{"name":"A\u0000B"}'
+check 200 GET "/survivors/$james"
+[[ "$response" == "$james_before" ]]
 json 400 POST "/survivors/$james;v=1/damage" '{"amount":100}'
 check 200 GET "/survivors/$james"
 [[ "$response" == "$james_before" ]]
