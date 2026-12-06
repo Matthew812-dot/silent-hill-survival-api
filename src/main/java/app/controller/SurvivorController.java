@@ -39,8 +39,8 @@ public class SurvivorController {
     }
 
     @GetMapping("/{id}")
-    SurvivorSnapshot get(@PathVariable String id) {
-        SurvivorSnapshot survivor = service.getSurvivorSnapshot(RequestParameters.parseId(id));
+    SurvivorSnapshot get(@PathVariable String id, HttpServletRequest request) {
+        SurvivorSnapshot survivor = service.getSurvivorSnapshot(RequestParameters.resourceId(id, request));
         requireSurvivor(survivor != null);
         return survivor;
     }
@@ -53,20 +53,20 @@ public class SurvivorController {
 
     @PutMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void update(@PathVariable String id, InputStream input) throws IOException {
-        requireSurvivor(service.updateSurvivor(RequestParameters.parseId(id), readName(input)));
+    void update(@PathVariable String id, HttpServletRequest request, InputStream input) throws IOException {
+        requireSurvivor(service.updateSurvivor(RequestParameters.resourceId(id, request), readName(input)));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable String id) {
-        requireSurvivor(service.deleteSurvivor(RequestParameters.parseId(id)));
+    void delete(@PathVariable String id, HttpServletRequest request) {
+        requireSurvivor(service.deleteSurvivor(RequestParameters.resourceId(id, request)));
     }
 
     @PostMapping("/{id}/sprint")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void sprint(@PathVariable String id) {
-        switch (service.sprintSurvivor(RequestParameters.parseId(id))) {
+    void sprint(@PathVariable String id, HttpServletRequest request) {
+        switch (service.sprintSurvivor(RequestParameters.resourceId(id, request))) {
             case SUCCESS -> {}
             case SURVIVOR_NOT_FOUND -> requireSurvivor(false);
             case CANNOT_SPRINT -> throw new ResponseStatusException(HttpStatus.CONFLICT, "Survivor cannot sprint");
@@ -75,8 +75,8 @@ public class SurvivorController {
 
     @PostMapping("/{id}/damage")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void damage(@PathVariable String id, InputStream input) throws IOException {
-        int survivorId = RequestParameters.parseId(id);
+    void damage(@PathVariable String id, HttpServletRequest request, InputStream input) throws IOException {
+        int survivorId = RequestParameters.resourceId(id, request);
         int amount = readInteger(input, "amount", "Invalid damage amount");
         if (amount <= 0) {
             throw new BadRequestException("Invalid damage amount");
@@ -86,8 +86,8 @@ public class SurvivorController {
 
     @PostMapping("/{id}/inventory")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void addItem(@PathVariable String id, InputStream input) throws IOException {
-        int survivorId = RequestParameters.parseId(id);
+    void addItem(@PathVariable String id, HttpServletRequest request, InputStream input) throws IOException {
+        int survivorId = RequestParameters.resourceId(id, request);
         int itemId = RequestParameters.requirePositiveId(readInteger(input, "itemId", "Invalid itemId"));
         if (!service.addItemToInventory(survivorId, itemId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot add item");
@@ -96,8 +96,8 @@ public class SurvivorController {
 
     @PostMapping("/{id}/inventory/{itemId}/use")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void useItem(@PathVariable String id, @PathVariable String itemId) {
-        if (!service.useInventoryItem(RequestParameters.parseId(id), RequestParameters.parseId(itemId))) {
+    void useItem(@PathVariable String id, @PathVariable String itemId, HttpServletRequest request) {
+        if (!service.useInventoryItem(RequestParameters.resourceId(id, request), RequestParameters.inventoryItemId(itemId, request))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot use item");
         }
     }

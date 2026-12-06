@@ -1,17 +1,34 @@
 package app.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.http.server.PathContainer;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.util.ServletRequestPathUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.util.UriUtils;
 
 final class RequestParameters {
     private RequestParameters() {}
 
-    static int parseId(String value) {
-        if (!value.matches("[0-9]+")) {
+    static int resourceId(String value, HttpServletRequest request) {
+        return parseId(value, request, 1);
+    }
+
+    static int inventoryItemId(String value, HttpServletRequest request) {
+        return parseId(value, request, 3);
+    }
+
+    private static int parseId(String value, HttpServletRequest request, int segmentIndex) {
+        var path = ServletRequestPathUtils.getParsedRequestPath(request).pathWithinApplication();
+        var segment = path.elements().stream()
+                .filter(PathContainer.PathSegment.class::isInstance)
+                .skip(segmentIndex)
+                .findFirst()
+                .orElseThrow(() -> new BadRequestException("Invalid ID"));
+        if (segment.value().contains(";") || !value.matches("[0-9]+")) {
             throw new BadRequestException("Invalid ID");
         }
 

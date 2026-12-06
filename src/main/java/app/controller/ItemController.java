@@ -5,6 +5,7 @@ import app.model.Item;
 import app.model.Medkit;
 import app.service.SurvivalService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -42,8 +43,8 @@ public class ItemController {
     }
 
     @GetMapping("/{id}")
-    ItemResponse get(@PathVariable String id) {
-        int itemId = RequestParameters.parseId(id);
+    ItemResponse get(@PathVariable String id, HttpServletRequest request) {
+        int itemId = RequestParameters.resourceId(id, request);
         Item item = service.getItem(itemId);
         requireItem(item != null);
         return new ItemResponse(itemId, item.getName());
@@ -57,14 +58,14 @@ public class ItemController {
 
     @PutMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void update(@PathVariable String id, InputStream input) throws IOException {
-        requireItem(service.updateItem(RequestParameters.parseId(id), readItem(input)));
+    void update(@PathVariable String id, HttpServletRequest request, InputStream input) throws IOException {
+        requireItem(service.updateItem(RequestParameters.resourceId(id, request), readItem(input)));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable String id) {
-        requireItem(service.deleteItem(RequestParameters.parseId(id)));
+    void delete(@PathVariable String id, HttpServletRequest request) {
+        requireItem(service.deleteItem(RequestParameters.resourceId(id, request)));
     }
 
     private Item readItem(InputStream input) throws IOException {

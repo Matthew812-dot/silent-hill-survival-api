@@ -81,14 +81,27 @@ check 200 GET "/items/$drink"
 check 200 GET '/items?type=medkit&source=test'
 check 200 GET '/items?type=energy%44rink'
 check 200 GET '/items?type=unknown'
+check 200 GET "/items/$spare"
+spare_before=$response
+check 400 DELETE "/items/$spare;v=1"
+check 400 DELETE "/items/$spare;"
+json 400 PUT "/items/$spare;v=1" '{"type":"energyDrink"}'
+check 200 GET "/items/$spare"
+[[ "$response" == "$spare_before" ]]
 json 204 PUT "/items/$spare" '{"type":"energyDrink"}'
 check 200 GET "/items/$spare"
 check 204 DELETE "/items/$spare"
 check 404 GET "/items/$spare"
 
+check 200 GET "/survivors/$james"
+james_before=$response
+json 400 POST "/survivors/$james;v=1/damage" '{"amount":100}'
+check 200 GET "/survivors/$james"
+[[ "$response" == "$james_before" ]]
 json 204 POST "/survivors/$james/damage" '{"amount":50}'
 json 204 POST "/survivors/$james/inventory" "{\"itemId\":$medkit}"
 json 409 POST "/survivors/$heather/inventory" "{\"itemId\":$medkit}"
+check 400 POST "/survivors/$james/inventory/$medkit;v=1/use"
 check 204 POST "/survivors/$james/inventory/$medkit/use"
 check 409 POST "/survivors/$james/inventory/$medkit/use"
 check 404 GET "/items/$medkit"
