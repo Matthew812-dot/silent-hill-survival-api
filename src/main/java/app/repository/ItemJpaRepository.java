@@ -14,6 +14,8 @@ interface ItemJpaRepository extends JpaRepository<StoredItem, Integer> {
             """)
     List<ItemOwnerView> listWithOwners();
 
+    List<StoredItem> findByKindIgnoreCaseOrderById(String kind);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from StoredItem e where e.id = ?1")
     StoredItem lock(int id);

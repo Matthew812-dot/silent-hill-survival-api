@@ -47,10 +47,17 @@ check 200 GET /ping
 check 405 HEAD /ping --head
 check 405 OPTIONS /items
 check 405 HEAD /survivors --head
-check 405 OPTIONS /items/with-owners
+for method in OPTIONS POST PUT PATCH DELETE HEAD; do
+    flags=(--include)
+    if [[ "$method" == HEAD ]]; then flags=(--head); fi
+    check 405 "$method" /items/with-owners "${flags[@]}"
+    printf '%s\n' "$response" | tr -d '\r' | grep -ix 'Allow: GET'
+done
 
 check 200 GET /survivors
 survivors_before=$response
+json 400 POST /survivors '{"name":"A\uD800B"}'
+json 400 POST /survivors '{"name":"A\uDC00B"}'
 json 400 POST /survivors '{"name":"A\u0000B"}'
 check 200 GET /survivors
 [[ "$response" == "$survivors_before" ]]
@@ -102,6 +109,7 @@ check 404 GET "/items/$spare"
 
 check 200 GET "/survivors/$james"
 james_before=$response
+json 400 PUT "/survivors/$james" '{"name":"A\uD800B"}'
 json 400 PUT "/survivors/$james" '{"name":"A\u0000B"}'
 check 200 GET "/survivors/$james"
 [[ "$response" == "$james_before" ]]

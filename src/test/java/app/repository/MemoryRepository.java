@@ -6,6 +6,7 @@ import app.model.Survivor;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 
@@ -37,12 +38,17 @@ public class MemoryRepository implements SurvivalRepository {
         return items.get(id);
     }
 
-    public Map<Integer, Survivor> survivors() {
-        return new LinkedHashMap<>(survivors);
+    public Map<Integer, Survivor> survivors(String name, Boolean alive) {
+        Map<Integer, Survivor> result = new LinkedHashMap<>(survivors);
+        result.values().removeIf(s -> (alive != null && alive != (s.getHealth() > 0))
+                || (name != null && !s.getName().toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT))));
+        return result;
     }
 
-    public Map<Integer, Item> items() {
-        return new LinkedHashMap<>(items);
+    public Map<Integer, Item> items(String type) {
+        Map<Integer, Item> result = new LinkedHashMap<>(items);
+        result.values().removeIf(item -> type != null && !item.getName().equalsIgnoreCase(type));
+        return result;
     }
 
     public Survivor lockSurvivor(int id) { return findSurvivor(id); }
@@ -61,8 +67,8 @@ public class MemoryRepository implements SurvivalRepository {
         inventories.get(survivorId).add(itemId);
     }
 
-    public void unassignItem(int survivorId, int itemId) {
-        inventories.get(survivorId).remove(Integer.valueOf(itemId));
+    public void unassignItem(int itemId) {
+        inventories.values().forEach(inventory -> inventory.remove(Integer.valueOf(itemId)));
     }
 
     public List<ItemOwnerView> listWithOwners() {
@@ -79,9 +85,9 @@ public class MemoryRepository implements SurvivalRepository {
         items.put(id, item);
     }
 
-    public boolean removeItem(int id) {
-        inventories.values().forEach(inventory -> inventory.remove(Integer.valueOf(id)));
-        return items.remove(id) != null;
+    public void removeLockedItem(int id) {
+        unassignItem(id);
+        items.remove(id);
     }
 
     public void removeSurvivor(int id) {

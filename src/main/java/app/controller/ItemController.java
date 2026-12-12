@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 @RestController
 @RequestMapping("/items")
 public class ItemController {
+    private static final String ITEM_PATH = "/{id:(?!with-owners$).+}";
     private final SurvivalService service;
     private final JsonMapper mapper;
 
@@ -48,7 +49,7 @@ public class ItemController {
         return service.listItemsWithOwners();
     }
 
-    @GetMapping("/{id}")
+    @GetMapping(ITEM_PATH)
     ItemResponse get(@PathVariable String id, HttpServletRequest request) {
         int itemId = RequestParameters.resourceId(id, request);
         Item item = service.getItem(itemId);
@@ -62,13 +63,13 @@ public class ItemController {
         return Map.of("id", service.createItem(readItem(input)));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping(ITEM_PATH)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void update(@PathVariable String id, HttpServletRequest request, InputStream input) throws IOException {
         requireItem(service.updateItem(RequestParameters.resourceId(id, request), readItem(input)));
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping(ITEM_PATH)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable String id, HttpServletRequest request) {
         requireItem(service.deleteItem(RequestParameters.resourceId(id, request)));

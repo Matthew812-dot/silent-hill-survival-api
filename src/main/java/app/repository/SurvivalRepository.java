@@ -11,16 +11,16 @@ public interface SurvivalRepository {
     int addItem(Item item);
     Survivor findSurvivor(int id);
     Item findItem(int id);
-    Map<Integer, Survivor> survivors();
-    Map<Integer, Item> items();
+    Map<Integer, Survivor> survivors(String name, Boolean alive);
+    Map<Integer, Item> items(String type);
     Survivor lockSurvivor(int id);
     Item lockItem(int id);
     boolean inventoryContains(int survivorId, int itemId);
     boolean isItemAssigned(int itemId);
     void addToInventory(int survivorId, int itemId);
-    void unassignItem(int survivorId, int itemId);
+    void unassignItem(int itemId);
     List<ItemOwnerView> listWithOwners();
     void replaceItem(int id, Item item);
-    boolean removeItem(int id);
+    void removeLockedItem(int id);
     void removeSurvivor(int id);
 }

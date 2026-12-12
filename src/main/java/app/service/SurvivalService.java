@@ -1,16 +1,11 @@
 package app.service;
 
-import app.model.EnergyDrink;
 import app.model.Item;
-import app.model.Medkit;
 import app.model.Survivor;
 import app.repository.SurvivalRepository;
 import app.repository.ItemOwnerView;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,7 +34,7 @@ public class SurvivalService {
             return false;
         }
         item.use(survivor);
-        repository.removeItem(itemId);
+        repository.removeLockedItem(itemId);
         return true;
     }
 
@@ -57,7 +52,7 @@ public class SurvivalService {
                 || !repository.inventoryContains(survivorId, itemId)) {
             return false;
         }
-        repository.unassignItem(survivorId, itemId);
+        repository.unassignItem(itemId);
         return true;
     }
 
@@ -71,7 +66,11 @@ public class SurvivalService {
     }
 
     public boolean deleteItem(int id) {
-        return repository.removeItem(id);
+        if (repository.lockItem(id) == null) {
+            return false;
+        }
+        repository.removeLockedItem(id);
+        return true;
     }
 
     public boolean deleteSurvivor(int id) {
@@ -128,34 +127,16 @@ public class SurvivalService {
     }
 
     public List<SurvivorSnapshot> listSurvivors(String name, Boolean alive) {
-        List<SurvivorSnapshot> result = new ArrayList<>();
-        String search = name == null ? null : name.toLowerCase(Locale.ROOT);
-        for (var entry : repository.survivors().entrySet()) {
-            Survivor survivor = entry.getValue();
-            boolean isAlive = survivor.getHealth() > 0;
-            boolean matchesAlive = alive == null || isAlive == alive;
-            boolean matchesName = search == null
-                    || survivor.getName().toLowerCase(Locale.ROOT).contains(search);
-            if (matchesAlive && matchesName) {
-                result.add(SurvivorSnapshot.from(entry.getKey(), survivor));
-            }
-        }
-        return List.copyOf(result);
+        return repository.survivors(name, alive).entrySet().stream()
+                .map(entry -> SurvivorSnapshot.from(entry.getKey(), entry.getValue()))
+                .toList();
     }
 
     public Map<Integer, Item> getAllItemsWithIds() {
-        return repository.items();
+        return repository.items(null);
     }
 
     public Map<Integer, Item> getItemsByTypeWithIds(String type) {
-        Map<Integer, Item> result = new LinkedHashMap<>();
-        for (var entry : repository.items().entrySet()) {
-            Item item = entry.getValue();
-            if ((type.equalsIgnoreCase("medkit") && item instanceof Medkit)
-                    || (type.equalsIgnoreCase("energyDrink") && item instanceof EnergyDrink)) {
-                result.put(entry.getKey(), item);
-            }
-        }
-        return result;
+        return repository.items(type);
     }
 }

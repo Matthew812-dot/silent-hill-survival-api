@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -115,10 +116,12 @@ public class SurvivorController {
     private String readName(InputStream input) throws IOException {
         JsonNode json = RequestBody.readJson(input, mapper);
         JsonNode name = json == null ? null : json.get("name");
-        if (name == null || !name.isString() || name.asString().isBlank() || name.asString().indexOf(0) >= 0) {
+        String value = name == null || !name.isString() ? null : name.asString();
+        if (value == null || value.isBlank() || value.indexOf(0) >= 0
+                || !StandardCharsets.UTF_8.newEncoder().canEncode(value)) {
             throw new BadRequestException("Invalid name");
         }
-        return name.asString();
+        return value;
     }
 
     private int readInteger(InputStream input, String field, String message) throws IOException {

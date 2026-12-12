@@ -44,15 +44,24 @@ public class DatabaseSurvivalRepository implements SurvivalRepository {
         return stored == null ? null : stored.item();
     }
 
-    public Map<Integer, Survivor> survivors() {
+    public Map<Integer, Survivor> survivors(String name, Boolean alive) {
         Map<Integer, Survivor> result = new LinkedHashMap<>();
-        survivors.findAll(Sort.by("id")).forEach(s -> result.put(s.getId(), s));
+        if (name != null && name.indexOf(0) >= 0) {
+            return result;
+        }
+        int minHealth = Boolean.TRUE.equals(alive) ? 1 : 0;
+        int maxHealth = Boolean.FALSE.equals(alive) ? 0 : 100;
+        survivors.search(name == null ? "" : name, minHealth, maxHealth).forEach(s -> result.put(s.getId(), s));
         return result;
     }
 
-    public Map<Integer, Item> items() {
+    public Map<Integer, Item> items(String type) {
         Map<Integer, Item> result = new LinkedHashMap<>();
-        items.findAll(Sort.by("id")).forEach(i -> result.put(i.id(), i.item()));
+        if (type != null && type.indexOf(0) >= 0) {
+            return result;
+        }
+        var matches = type == null ? items.findAll(Sort.by("id")) : items.findByKindIgnoreCaseOrderById(type);
+        matches.forEach(i -> result.put(i.id(), i.item()));
         return result;
     }
 
@@ -69,7 +78,7 @@ public class DatabaseSurvivalRepository implements SurvivalRepository {
         items.getReferenceById(itemId).assign(survivors.getReferenceById(survivorId));
     }
 
-    public void unassignItem(int survivorId, int itemId) {
+    public void unassignItem(int itemId) {
         items.getReferenceById(itemId).assign(null);
     }
 
@@ -81,13 +90,8 @@ public class DatabaseSurvivalRepository implements SurvivalRepository {
         items.getReferenceById(id).setItem(item);
     }
 
-    public boolean removeItem(int id) {
-        StoredItem item = items.lock(id);
-        if (item == null) {
-            return false;
-        }
-        items.delete(item);
-        return true;
+    public void removeLockedItem(int id) {
+        items.delete(items.getReferenceById(id));
     }
 
     public void removeSurvivor(int id) {

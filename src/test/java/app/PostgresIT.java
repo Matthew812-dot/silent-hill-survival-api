@@ -58,6 +58,24 @@ class PostgresIT {
     }
 
     @Test
+    void filtersAreAppliedBeforeEntitiesAreLoaded() {
+        int wanted = service.createSurvivor("Audit_%");
+        service.createSurvivor("AuditXY");
+        service.damageSurvivor(wanted, 100);
+        int drink = service.createItem(new app.model.EnergyDrink());
+        service.createItem(new Medkit());
+        var stats = factory.unwrap(SessionFactory.class).getStatistics();
+        stats.clear();
+        var rows = service.listSurvivors("DIT_%", false);
+        assertEquals(1, rows.size());
+        assertEquals(wanted, rows.getFirst().id());
+        assertEquals(1, stats.getEntityLoadCount());
+        stats.clear();
+        assertTrue(service.getItemsByTypeWithIds("ENERGYDRINK").containsKey(drink));
+        assertEquals(1, stats.getEntityLoadCount());
+    }
+
+    @Test
     void databaseErrorWhileConsumingRollsBackHealingAndKeepsOwnership() {
         int owner = service.createSurvivor("Heather");
         int item = service.createItem(new Medkit());
