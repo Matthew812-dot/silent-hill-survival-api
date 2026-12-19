@@ -82,6 +82,8 @@ json 406 POST /survivors '{"name":"Rejected"}' --header 'Accept: application/xml
 json 406 POST /survivors '{"name":"Rejected"}' --header 'Accept: application/xml'
 check 200 GET /survivors
 [[ "$response" == "$survivors_before" ]]
+check 400 GET '/items?type=%'
+check 400 GET '/survivors?name=%FF'
 check 400 GET '/survivors?name'
 check 400 GET '/survivors?n%61me'
 check 200 GET '/survivors?name='

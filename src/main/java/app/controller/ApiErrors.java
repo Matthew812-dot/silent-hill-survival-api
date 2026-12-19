@@ -1,6 +1,7 @@
 package app.controller;
 
 import java.util.Map;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,11 @@ public class ApiErrors {
     @ExceptionHandler(BadRequestException.class)
     ResponseEntity<Map<String, String>> badRequest(BadRequestException error) {
         return ResponseEntity.badRequest().body(Map.of("error", error.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidParameterException.class)
+    ResponseEntity<Map<String, String>> invalidParameter(InvalidParameterException error) {
+        return ResponseEntity.status(error.getErrorCode()).body(Map.of("error", "Invalid request parameters"));
     }
 
     @ExceptionHandler(RequestBody.TooLargeException.class)
