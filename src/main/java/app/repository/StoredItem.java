@@ -12,6 +12,8 @@ public class StoredItem {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
+    @Column(updatable = false, nullable = false)
+    private String accountLogin;
     private String kind;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id")
@@ -19,7 +21,8 @@ public class StoredItem {
 
     protected StoredItem() {}
 
-    StoredItem(Item item) {
+    StoredItem(Item item, String accountLogin) {
+        this.accountLogin = accountLogin;
         setItem(item);
     }
 

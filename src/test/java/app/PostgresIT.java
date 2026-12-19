@@ -6,6 +6,10 @@ import jakarta.persistence.EntityManagerFactory;
 import org.flywaydb.core.Flyway;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,6 +31,17 @@ class PostgresIT {
         registry.add("spring.datasource.url", database::getJdbcUrl);
         registry.add("spring.datasource.username", database::getUsername);
         registry.add("spring.datasource.password", database::getPassword);
+    }
+
+    @BeforeEach
+    void signIn() {
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated("admin", null, java.util.List.of()));
+    }
+
+    @AfterEach
+    void signOut() {
+        SecurityContextHolder.clearContext();
     }
 
     @AfterAll
@@ -110,14 +125,22 @@ class PostgresIT {
         int item = sql.queryForObject("""
                 insert into upgrade_test.inventory_item(kind) values ('Medkit') returning id
                 """, Integer.class);
+        config.target("2").load().migrate();
+        sql.update("update upgrade_test.inventory_item set owner_id = ? where id = ?", owner, item);
         config.target("latest").load().migrate();
+        assertEquals("admin", sql.queryForObject("select account_login from upgrade_test.survivor where id = ?",
+                String.class, owner));
+        assertEquals("admin", sql.queryForObject("select account_login from upgrade_test.inventory_item where id = ?",
+                String.class, item));
         assertEquals(31, sql.queryForObject("select health from upgrade_test.survivor where id = ?",
                 Integer.class, owner));
-        assertNull(sql.queryForObject("select owner_id from upgrade_test.inventory_item where id = ?",
+        assertEquals(owner, sql.queryForObject("select owner_id from upgrade_test.inventory_item where id = ?",
                 Integer.class, item));
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
                 sql.update("update upgrade_test.inventory_item set owner_id = -1 where id = ?", item));
-        sql.update("update upgrade_test.inventory_item set owner_id = ? where id = ?", owner, item);
+        sql.update("insert into upgrade_test.app_account values ('other', 'unused', 'USER')");
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+                sql.update("update upgrade_test.inventory_item set account_login = 'other' where id = ?", item));
         sql.update("delete from upgrade_test.survivor where id = ?", owner);
         assertEquals(0, sql.queryForObject("select count(*) from upgrade_test.inventory_item where id = ?",
                 Integer.class, item));

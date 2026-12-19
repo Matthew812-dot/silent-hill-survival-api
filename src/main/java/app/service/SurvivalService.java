@@ -7,6 +7,7 @@ import app.repository.ItemOwnerView;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,6 +64,11 @@ public class SurvivalService {
 
     public Item getItem(int id) {
         return repository.findItem(id);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    public boolean deleteForModeration(int id) {
+        return repository.deleteForModeration(id);
     }
 
     public boolean deleteItem(int id) {

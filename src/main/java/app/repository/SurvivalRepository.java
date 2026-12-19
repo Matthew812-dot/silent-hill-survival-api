@@ -21,6 +21,7 @@ public interface SurvivalRepository {
     void unassignItem(int itemId);
     List<ItemOwnerView> listWithOwners();
     void replaceItem(int id, Item item);
+    boolean deleteForModeration(int id);
     void removeLockedItem(int id);
     void removeSurvivor(int id);
 }

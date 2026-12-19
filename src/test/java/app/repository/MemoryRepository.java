@@ -85,6 +85,14 @@ public class MemoryRepository implements SurvivalRepository {
         items.put(id, item);
     }
 
+    public boolean deleteForModeration(int id) {
+        if (!items.containsKey(id)) {
+            return false;
+        }
+        removeLockedItem(id);
+        return true;
+    }
+
     public void removeLockedItem(int id) {
         unassignItem(id);
         items.remove(id);

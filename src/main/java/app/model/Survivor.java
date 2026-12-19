@@ -1,5 +1,6 @@
 package app.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -11,6 +12,8 @@ public class Survivor {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
+    @Column(updatable = false, nullable = false)
+    private String accountLogin;
     private String name;
     private int health;
     private int stamina;
@@ -27,6 +30,13 @@ public class Survivor {
         this.stamina=100;
 
     }
+    public void assignAccount(String login) {
+        if (accountLogin != null) {
+            throw new IllegalStateException("Survivor already belongs to an account");
+        }
+        accountLogin = login;
+    }
+
     public String getName(){
         return name;
     }

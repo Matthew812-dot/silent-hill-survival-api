@@ -17,6 +17,10 @@ final class RequestParameters {
         return parseId(value, request, 1);
     }
 
+    static int adminItemId(String value, HttpServletRequest request) {
+        return parseId(value, request, 2);
+    }
+
     static int inventoryItemId(String value, HttpServletRequest request) {
         return parseId(value, request, 3);
     }
