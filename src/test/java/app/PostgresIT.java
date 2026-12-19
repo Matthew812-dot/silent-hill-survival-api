@@ -16,7 +16,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@SpringBootTest(properties = {"spring.jpa.properties.hibernate.generate_statistics=true",
+        "ADMIN_PASSWORD=local-test-admin"})
 class PostgresIT {
     static final PostgreSQLContainer database = new PostgreSQLContainer("postgres:18");
 
