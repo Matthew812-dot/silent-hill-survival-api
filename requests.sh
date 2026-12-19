@@ -5,6 +5,12 @@ base_url="${BASE_URL:-http://localhost:8080}"
 response_file=$(mktemp)
 trap 'rm -f -- "$response_file"' EXIT
 checks=0
+auth=()
+: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD to the current admin password}"
+suffix="$(date +%s)_$RANDOM"
+alice="alice_$suffix"
+bob="bob_$suffix"
+password="demo_${suffix}_$RANDOM"
 response=''
 
 check() {
@@ -12,7 +18,7 @@ check() {
     shift 3
     status=$(curl --silent --show-error --max-time 10 \
         --output "$response_file" --write-out '%{http_code}' \
-        --request "$method" "$base_url$path" "$@")
+        "${auth[@]}" --request "$method" "$base_url$path" "$@")
     response=$(<"$response_file")
     if [[ "$status" != "$expected" ]]; then
         printf 'FAIL %s %s: expected %s, got %s\n%s\n' \
@@ -45,6 +51,17 @@ create() {
 
 check 200 GET /ping
 check 405 HEAD /ping --head
+check 401 GET /items
+check 401 GET /admin/accounts
+json 400 POST /register '{"login":"newuser","password":"testing-123456","role":"ADMIN"}'
+json 400 POST /register '{"login":"abc","password":"short"}'
+for login in "$alice" "$bob"; do
+    json 201 POST /register "{\"login\":\"$login\",\"password\":\"$password\"}"
+done
+json 409 POST /register "{\"login\":\"$alice\",\"password\":\"$password\"}"
+check 401 GET /survivors --user "$alice:wrong-password"
+auth=(--user "$alice:$password")
+check 403 GET /admin/accounts
 check 405 OPTIONS /items
 check 405 HEAD /survivors --head
 for method in OPTIONS POST PUT PATCH DELETE HEAD; do
@@ -92,6 +109,23 @@ create /items '{"type":"medkit"}'
 spare=$created_id
 check 200 GET /items
 check 200 GET "/items/$drink"
+drink_before=$response
+auth=(--user "$bob:$password")
+check 200 GET /survivors
+[[ "$response" == '[]' ]]
+check 200 GET /items/with-owners
+[[ "$response" == '[]' ]]
+check 404 GET "/survivors/$james"
+check 404 DELETE "/items/$drink"
+check 403 DELETE "/admin/items/$drink"
+json 404 POST "/survivors/$james/damage" '{"amount":100}'
+create /survivors '{"name":"Harry"}'
+harry=$created_id
+json 409 POST "/survivors/$harry/inventory" "{\"itemId\":$drink}"
+check 204 DELETE "/survivors/$harry"
+auth=(--user "$alice:$password")
+check 200 GET "/items/$drink"
+[[ "$response" == "$drink_before" ]]
 check 200 GET '/items?type=medkit&source=test'
 check 200 GET '/items?type=energy%44rink'
 check 200 GET '/items?type=unknown'
@@ -168,6 +202,15 @@ check 405 GET "/survivors/$james/damage"
 printf -v oversized '{"type":"medkit"}%*s' 16368 ''
 json 413 POST /items "$oversized"
 
+create /items '{"type":"medkit"}'
+moderated=$created_id
+auth=(--user "admin:$ADMIN_PASSWORD")
+check 200 GET /admin/accounts
+[[ "$response" == *"\"$alice\""* ]]
+check 204 DELETE "/admin/items/$moderated"
+check 404 DELETE "/admin/items/$moderated"
+auth=(--user "$alice:$password")
+check 404 GET "/items/$moderated"
 check 204 DELETE "/survivors/$james"
 check 204 DELETE "/survivors/$heather"
 check 404 GET "/survivors/$james"
